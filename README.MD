@@ -1,6 +1,7 @@
 # Spotify Live Lyrics Wallpaper
 
 A minimalist live-lyrics wallpaper for **Wallpaper Engine** (or any modern browser). It syncs with Spotify on Windows, shows HD album artwork with a blurred background, and highlights synced lyrics in real time without needing a Spotify API key.
+![Preview](LiveLyrics.gif)
 
 ## Features
 - **No Spotify API key required** | reads playback state directly from Windows Media Controls (SMTC) via a small local Python bridge (`ws://127.0.0.1:8765`).
