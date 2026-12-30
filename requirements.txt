@@ -1,0 +1,5 @@
+websockets
+pillow
+winrt-Windows.Media.Control
+winrt-Windows.Storage.Streams
+winrt-Windows.Foundation

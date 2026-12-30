@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Lyrics</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #0b0b0f;
+      color: rgba(255, 255, 255, 0.96);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .bg {
+      position: fixed;
+      inset: -10%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .bg img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: blur(55px) saturate(1.45) brightness(0.42);
+      transform: translateZ(0) scale(1.12);
+      transition: opacity 0.6s ease;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 25% 50%, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.52) 100%),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05) 35%, rgba(0, 0, 0, 0.38));
+    }
+
+    .stage {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: minmax(320px, 40vw) 1fr;
+      align-items: center;
+      gap: 6vw;
+      padding: 6vh 7vw;
+      transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .stage.no-lyrics {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      gap: 0;
+    }
+
+    .stage.no-lyrics .lyrics-wrap {
+      display: none;
+    }
+
+    .stage.no-lyrics .player {
+      max-width: 480px;
+    }
+
+    .stage.no-lyrics .info {
+      text-align: center;
+    }
+
+    .player {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 460px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .cover {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 20px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.06);
+      box-shadow: 0 28px 65px rgba(0, 0, 0, 0.55);
+      transform: translateZ(0);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease, opacity 0.22s ease;
+    }
+
+    .cover.paused {
+      transform: translateZ(0) scale(0.88);
+      filter: brightness(0.45);
+      opacity: 0.85;
+    }
+
+    .cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .info {
+      width: 100%;
+      margin-top: 28px;
+      text-align: left;
+    }
+
+    .title {
+      font-size: clamp(22px, 2.2vw, 32px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.18;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .artist {
+      margin-top: 6px;
+      font-size: clamp(15px, 1.3vw, 19px);
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.62);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bar-wrap {
+      width: 100%;
+      margin-top: 20px;
+    }
+
+    .bar {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.88);
+    }
+
+    .times {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.45);
+    }
+
+    .lyrics-wrap {
+      position: relative;
+      height: 78vh;
+      width: 100%;
+      overflow: hidden;
+      mask-image: linear-gradient(to bottom, transparent 0%, black 16%, black 82%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 16%, black 82%, transparent 100%);
+    }
+
+    .lyrics {
+      position: relative;
+      width: 100%;
+      padding: 36vh 0 42vh 0;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .line {
+      font-size: clamp(26px, 2.75vw, 44px);
+      font-weight: 700;
+      line-height: 1.28;
+      letter-spacing: -0.02em;
+      padding: 14px 40px 14px 0;
+      overflow-wrap: break-word;
+      color: rgba(255, 255, 255, 0.30);
+      transform-origin: left center;
+      transform: scale(0.95);
+      opacity: 0.42;
+      transition: color 0.3s ease, opacity 0.3s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .line.past {
+      opacity: 0.25;
+      transform: scale(0.94);
+    }
+
+    .line.near {
+      opacity: 0.55;
+      transform: scale(0.97);
+    }
+
+    .line.active {
+      color: rgba(255, 255, 255, 0.96);
+      opacity: 1;
+      transform: scale(1.02);
+    }
+  </style>
+</head>
+<body>
+  <div class="bg"><img id="bgImg" src="" alt="" /></div>
+  <div class="vignette"></div>
+
+  <main id="stage" class="stage no-lyrics">
+    <section class="player">
+      <div id="coverBox" class="cover">
+        <img id="coverImg" src="" alt="" />
+      </div>
+      <div class="info">
+        <div id="title" class="title"></div>
+        <div id="artist" class="artist"></div>
+        <div class="bar-wrap">
+          <div class="bar"><div id="barFill" class="bar-fill"></div></div>
+          <div class="times">
+            <span id="curTime">0:00</span>
+            <span id="totTime">0:00</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="lyricsWrap" class="lyrics-wrap">
+      <div id="lyrics" class="lyrics"></div>
+    </section>
+  </main>
+
+  <script>
+    const WS_URL = "ws://127.0.0.1:8765";
+    // Lyrics timing in seconds: higher -> earlier (e.g. 0.5), lower -> later (e.g. -0.5)
+    const OFFSET = 0.1;
+
+    const $ = (id) => document.getElementById(id);
+    const stage = $("stage");
+    const bgImg = $("bgImg");
+    const coverImg = $("coverImg");
+    const coverBox = $("coverBox");
+    const titleEl = $("title");
+    const artistEl = $("artist");
+    const barFill = $("barFill");
+    const curTime = $("curTime");
+    const totTime = $("totTime");
+    const lyricsWrap = $("lyricsWrap");
+    const lyricsEl = $("lyrics");
+
+    const fallback =
+      "data:image/svg+xml;charset=utf-8," +
+      encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2b3a67"/><stop offset="100%" stop-color="#1b1b2f"/></linearGradient></defs><rect width="800" height="800" fill="url(#g)"/></svg>`
+      );
+
+    let key = "";
+    let cover = "";
+    let playing = false;
+    let duration = 180;
+    let pos = 0;
+    let lastTs = performance.now();
+    let lines = [];
+    let activeIdx = -1;
+
+    function fmt(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      return `${Math.floor(sec / 60)}:${Math.floor(sec % 60).toString().padStart(2, "0")}`;
+    }
+
+    function parseLrc(raw) {
+      const out = [];
+      const re = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+      for (const row of raw.split(/\r?\n/)) {
+        const stamps = [];
+        let m;
+        while ((m = re.exec(row)) !== null) {
+          stamps.push(+m[1] * 60 + +m[2] + +((m[3] || "0").padEnd(3, "0")) / 1000);
+        }
+        const text = row.replace(re, "").trim();
+        if (stamps.length && text) {
+          for (const t of stamps) out.push({ time: t, text });
+        }
+      }
+      return out.sort((a, b) => a.time - b.time);
+    }
+
+    function setLyrics(arr) {
+      lines = arr || [];
+      activeIdx = -1;
+      lyricsEl.innerHTML = "";
+      if (!lines.length) {
+        stage.classList.add("no-lyrics");
+        lyricsEl.style.transform = "translateY(0px)";
+        return;
+      }
+      stage.classList.remove("no-lyrics");
+      for (const l of lines) {
+        const div = document.createElement("div");
+        div.className = "line";
+        div.textContent = l.text;
+        lyricsEl.appendChild(div);
+      }
+    }
+
+    function scrollToLine(idx) {
+      const nodes = lyricsEl.children;
+      if (!nodes[idx]) return;
+      for (let i = 0; i < nodes.length; i++) {
+        nodes[i].className = "line";
+        if (i === idx) nodes[i].classList.add("active");
+        else if (i < idx) nodes[i].classList.add("past", ...(idx - i === 1 ? ["near"] : []));
+        else if (i - idx === 1) nodes[i].classList.add("near");
+      }
+      const el = nodes[idx];
+      const y = el.offsetTop - lyricsWrap.clientHeight * 0.42 + el.offsetHeight / 2;
+      lyricsEl.style.transform = `translateY(${-y}px)`;
+    }
+
+    async function loadLyrics(title, artist, album, dur) {
+      const curKey = key;
+      lines = [];
+      activeIdx = -1;
+      lyricsEl.innerHTML = "";
+      lyricsEl.style.transform = "translateY(0px)";
+
+      try {
+        const p = new URLSearchParams({ track_name: title, artist_name: artist });
+        if (album) p.set("album_name", album);
+        if (dur > 0) p.set("duration", Math.round(dur));
+
+        const r = await fetch(`https://lrclib.net/api/get?${p}`);
+        if (curKey !== key) return;
+        if (r.ok) {
+          const d = await r.json();
+          if (d.syncedLyrics) return setLyrics(parseLrc(d.syncedLyrics));
+        }
+
+        const sr = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(title + " " + artist)}`);
+        if (curKey !== key) return;
+        if (sr.ok) {
+          const hit = (await sr.json()).find((x) => x.syncedLyrics);
+          if (hit) return setLyrics(parseLrc(hit.syncedLyrics));
+        }
+      } catch {}
+
+      if (curKey === key) setLyrics([]);
+    }
+
+    function update(d) {
+      const nextKey = `${d.title || ""}::${d.artist || ""}`;
+      const nextCover = d.cover || fallback;
+      const incoming = Number(d.position) || 0;
+
+      playing = Boolean(d.isPlaying);
+      duration = Number(d.duration) || 180;
+      coverBox.classList.toggle("paused", !playing);
+
+      if (nextKey !== key) {
+        key = nextKey;
+        cover = nextCover;
+        pos = incoming;
+        lastTs = performance.now();
+        titleEl.textContent = d.title || "";
+        artistEl.textContent = d.artist || "";
+        coverImg.src = cover;
+        bgImg.src = cover;
+        totTime.textContent = fmt(duration);
+        loadLyrics(d.title || "", d.artist || "", d.album || "", duration);
+      } else {
+        const est = pos + (playing ? (performance.now() - lastTs) / 1000 : 0);
+        if (Math.abs(incoming - est) > 0.8 || !playing) {
+          pos = incoming;
+          lastTs = performance.now();
+        }
+        if (nextCover !== cover) {
+          cover = nextCover;
+          coverImg.src = cover;
+          bgImg.src = cover;
+        }
+      }
+    }
+
+    function connect() {
+      const ws = new WebSocket(WS_URL);
+      ws.onmessage = (e) => {
+        try { update(JSON.parse(e.data)); } catch {}
+      };
+      ws.onclose = () => setTimeout(connect, 3000);
+      ws.onerror = () => ws.close();
+    }
+
+    function tick(now) {
+      let cur = pos + (playing ? (now - lastTs) / 1000 : 0);
+      if (cur > duration) cur = duration;
+
+      barFill.style.width = `${duration > 0 ? (cur / duration) * 100 : 0}%`;
+      curTime.textContent = fmt(cur);
+
+      if (lines.length) {
+        const t = cur + OFFSET;
+        let idx = -1;
+        for (let i = 0; i < lines.length; i++) {
+          if (t >= lines[i].time) idx = i;
+          else break;
+        }
+        if (idx !== -1 && idx !== activeIdx) {
+          activeIdx = idx;
+          scrollToLine(idx);
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    coverImg.src = fallback;
+    bgImg.src = fallback;
+    connect();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
