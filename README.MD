@@ -26,13 +26,15 @@ If you prefer not to run `setup.bat`:
 2. Install dependencies:
    ```powershell
    pip install -r requirements.txt
+   
 ## Auto-start on boot
 `setup.bat` handles this for you. If you set it up manually:
 1. Press `Win + R`, type `shell:startup`, and hit Enter.
 2. Create a shortcut pointing to:
    ```text
    pythonw.exe "C:\path\to\bridge.py"
-##Change lyric timing (Offset)
+   
+## Change lyric timing (Offset)
 If lyrics are slightly off, open index.html in Notepad and find const OFFSET = 0.1;:
 
 Too late? Raise it (e.g. 0.4).
